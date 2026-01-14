@@ -1,0 +1,34 @@
+﻿[sources.syslog_udp]
+type = "syslog"
+address = "0.0.0.0:5140"
+mode = "udp"
+
+[sources.http_json]
+type = "http_server"
+address = "0.0.0.0:8081"
+encoding.codec = "json"
+
+[transforms.normalize]
+type = "remap"
+inputs = ["syslog_udp", "http_json"]
+source = '''
+if !exists(.timestamp) {
+  .timestamp = now()
+}
+.env = "dev"
+
+if exists(.message) && !exists(.event_message) {
+  .event_message = .message
+}
+'''
+
+[sinks.opensearch]
+type = "elasticsearch"
+inputs = ["normalize"]
+endpoints = ["http://opensearch:9200"]
+bulk.index = "logs-%Y-%m-%d"
+mode = "bulk"
+compression = "gzip"
+
+[sinks.opensearch.encoding]
+codec = "json"
